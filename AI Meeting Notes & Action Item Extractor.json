@@ -1,0 +1,471 @@
+{
+  "name": "AI Meeting Notes & Action Item Extractor",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1UrAjVHwn8VPd22ACbQN8hJqtzynQGqLR",
+          "mode": "list",
+          "cachedResultName": "Meeting Transcripts",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1UrAjVHwn8VPd22ACbQN8hJqtzynQGqLR"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -96
+      ],
+      "id": "79cbf73b-6cd9-4952-ad6e-5ace150ae0ae",
+      "name": "1. Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "hBlxLeCCJROTFMgu",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        384,
+        -96
+      ],
+      "id": "315e07fb-8f9f-4c49-9c96-df575dffe6ad",
+      "name": "2. Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "hBlxLeCCJROTFMgu",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        608,
+        -96
+      ],
+      "id": "c5289658-4555-43c7-beec-f6fafe1b2156",
+      "name": "3. Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following meeting transcript and extract all important information.\n\nMeeting Transcript:\n\n{{$json.text}}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert meeting assistant.\n\nAnalyze the meeting transcript.\n\nReturn ONLY valid JSON.\n\nDo not use markdown.\nDo not wrap the JSON in triple backticks.\n\nUse exactly this format:\n\n{\n  \"meeting_title\": \"\",\n  \"meeting_date\": \"\",\n  \"executive_summary\": \"\",\n  \"priority\": \"\",\n  \"key_points\": [],\n  \"decisions\": [],\n  \"risks\": [],\n  \"action_items\": [\n    {\n      \"task\": \"\",\n      \"owner\": \"\",\n      \"deadline\": \"\"\n    }\n  ]\n}\nPriority Rules:\n\n- Return ONLY \"High\" or \"Normal\".\n- Do NOT include explanations.\n- Do NOT include reasons.\n- Do NOT return \"High – Launch by August 15\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "90445505-7c7a-4d9a-916d-eba8523c4ceb",
+      "name": "4. AI Meeting Analyzer"
+    },
+    {
+      "parameters": {
+        "model": "cohere/north-mini-code:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        912,
+        128
+      ],
+      "id": "48458956-74a0-4e9a-bba2-1977589d2195",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "PYzDQpka4u45qvfm",
+          "name": "Second acc"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the AI response\nconst response =\n  $json.text ??\n  $json.response ??\n  $json.output ??\n  JSON.stringify($json);\n\n// Remove markdown code fences if present\nconst cleaned = response\n  .replace(/```json/gi, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (error) {\n  throw new Error(\n    \"The AI did not return valid JSON.\\n\\nResponse:\\n\" + cleaned\n  );\n}\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -96
+      ],
+      "id": "3bd3f0d5-fe3d-4494-9191-b123411b9748",
+      "name": "5. Parse Json"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('5. Parse Json').item.json;\n\nreturn [\n  {\n    json: {\n      meeting_title: data.meeting_title,\n      meeting_date: data.meeting_date,\n      priority: data.priority,\n      executive_summary: data.executive_summary,\n\n      decisions: data.decisions.join(\"\\n• \"),\n\n      risks: data.risks.join(\"\\n• \"),\n\n      action_items: data.action_items\n        .map(item => \n          `• ${item.task}\\n  Owner: ${item.owner}\\n  Deadline: ${item.deadline}`\n        )\n        .join(\"\\n\\n\")\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        -96
+      ],
+      "id": "fae9737e-d75d-4ba2-9647-6470a1e9f21d",
+      "name": "6. Clean Meeting Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "78cd2e3c-cb75-4d74-9e2e-3e8b5e634efe",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "High",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1632,
+        -96
+      ],
+      "id": "be11a39e-986f-4435-b273-b17d98f4f638",
+      "name": "7. Is High Priority?"
+    },
+    {
+      "parameters": {
+        "chatId": "5518864435",
+        "text": "={{\n`🚨 HIGH PRIORITY MEETING\n\n📌 Title:\n${$('6. Clean Meeting Data').item.json.meeting_title}\n\n📅 Date:\n${$('6. Clean Meeting Data').item.json.meeting_date}\n\n📝 Summary:\n${$('6. Clean Meeting Data').item.json.executive_summary}\n\n⚠️ Priority:\n${$('6. Clean Meeting Data').item.json.priority}\n\n✅ Decisions:\n\n${$('6. Clean Meeting Data').item.json.decisions}\n\n⚠️ Risks:\n\n${$('6. Clean Meeting Data').item.json.risks}\n\n📋 Action Items:\n\n${$('6. Clean Meeting Data').item.json.action_items}\n`\n}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1856,
+        -176
+      ],
+      "id": "2af1bf0e-6cf6-4b1c-8980-5bd36b29c919",
+      "name": "8. AI Meeting Assistant",
+      "webhookId": "04a43842-0818-4d6a-a5e9-9dc00a439d58",
+      "credentials": {
+        "telegramApi": {
+          "id": "2m2ZAnossYlxodgQ",
+          "name": "AI Meeting Assistant"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "beliosinangote2@gmail.com",
+        "subject": "=Meeting Summary - {{ $json['Meeting Title'] }}",
+        "emailType": "text",
+        "message": "={{\n`Hello Team,\n\nHere is the automated summary of the meeting.\n\n📌 Meeting Title:\n${$('6. Clean Meeting Data').item.json.meeting_title}\n\n📅 Meeting Date:\n${$('6. Clean Meeting Data').item.json.meeting_date}\n\n⚠️ Priority:\n${$('6. Clean Meeting Data').item.json.priority}\n\n\n📝 Executive Summary:\n${$('6. Clean Meeting Data').item.json.executive_summary}\n\n\n✅ Decisions Made:\n${$('6. Clean Meeting Data').item.json.decisions}\n\n\n⚠️ Risks Identified:\n${$('6. Clean Meeting Data').item.json.risks}\n\n\n📋 Action Items:\n${$('6. Clean Meeting Data').item.json.action_items}\n\n\n---\nThis meeting report was automatically generated by the AI Meeting Assistant using n8n.\n\nBest regards,\nAI Meeting Assistant\n`\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2304,
+        -96
+      ],
+      "id": "54141404-7450-4717-8895-bbb78557ed3d",
+      "name": "10. Send Meeting Report",
+      "webhookId": "0e230610-7e3c-451b-a83a-e09dcc60e78d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "jLxWaRUIVsLiAsVq",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1RYEFGDJRFVrldOHq-EAVZSocgyMMqpugIozwQXl7HJg",
+          "mode": "list",
+          "cachedResultName": "AI Meeting Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RYEFGDJRFVrldOHq-EAVZSocgyMMqpugIozwQXl7HJg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RYEFGDJRFVrldOHq-EAVZSocgyMMqpugIozwQXl7HJg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Meeting Title": "={{ $('6. Clean Meeting Data').item.json.meeting_title }}",
+            "Date": "={{ $('6. Clean Meeting Data').item.json.meeting_date }}",
+            "Priority": "={{ $('6. Clean Meeting Data').item.json.priority }}",
+            "Summary": "={{ $('6. Clean Meeting Data').item.json.executive_summary }}",
+            "Decisions": "={{ $('6. Clean Meeting Data').item.json.decisions }}",
+            "Risks": "={{ $('6. Clean Meeting Data').item.json.risks }}",
+            "Action Items": "={{ $('6. Clean Meeting Data').item.json.action_items }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Meeting Title",
+              "displayName": "Meeting Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Decisions",
+              "displayName": "Decisions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Risks",
+              "displayName": "Risks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Action Items",
+              "displayName": "Action Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2080,
+        -96
+      ],
+      "id": "260dadda-12ac-4d30-99c2-54d67dbfea01",
+      "name": "9. Save Meeting Report to Database",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OKkqDH11KnvqdjLy",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Download file": {
+      "main": [
+        [
+          {
+            "node": "3. Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Extract from File": {
+      "main": [
+        [
+          {
+            "node": "4. AI Meeting Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. AI Meeting Analyzer": {
+      "main": [
+        [
+          {
+            "node": "5. Parse Json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "4. AI Meeting Analyzer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Parse Json": {
+      "main": [
+        [
+          {
+            "node": "6. Clean Meeting Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Clean Meeting Data": {
+      "main": [
+        [
+          {
+            "node": "7. Is High Priority?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Is High Priority?": {
+      "main": [
+        [
+          {
+            "node": "8. AI Meeting Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "9. Save Meeting Report to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. AI Meeting Assistant": {
+      "main": [
+        [
+          {
+            "node": "9. Save Meeting Report to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Save Meeting Report to Database": {
+      "main": [
+        [
+          {
+            "node": "10. Send Meeting Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d1f9f5e6-9497-414d-a8df-22a6a9e81c42",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "558d88703fb65b2d0e44613bc35916258b0f0bf983c5d4730c00c424b77ca36a"
+  },
+  "nodeGroups": [],
+  "id": "gVtTCWaLzW0lZje7",
+  "tags": []
+}

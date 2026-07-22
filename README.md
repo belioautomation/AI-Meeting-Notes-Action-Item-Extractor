@@ -300,7 +300,7 @@ AI-Meeting-Notes-Action-Item-Extractor/
 Aspiring **AI Automation Specialist** passionate about building real-world automation workflows with **n8n**, AI, and cloud services.
 
 - 🌐 GitHub: https://github.com/belioautomation
-- 💼 LinkedIn: *(Add your LinkedIn profile here)*
+- 💼 LinkedIn: https://www.linkedin.com/in/belio-sinangote-180375402/?skipRedirect=true
 
 ---
 

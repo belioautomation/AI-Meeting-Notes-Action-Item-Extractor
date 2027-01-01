@@ -259,50 +259,23 @@ A structured meeting report including:
 
 ```text
 AI-Meeting-Notes-Action-Item-Extractor/
-│
-├── workflow/
-│   └── ai-meeting-notes-action-item-extractor.json
-│
-├── docs/
-│   └── architecture.png
-│
-├── screenshots/
-│   ├── workflow.png
-│   ├── telegram-demo.png
-│   ├── gmail-demo.png
-│   └── google-sheets-demo.png
-│
 ├── README.md
-├── LICENSE
-└── .gitignore
+├── AI Meeting Notes & Action Item Extractor.json
+├── docs/
+└── screenshots/
 ```
 
----
-
-# 🚀 Future Improvements
-
-- Slack Integration
-- Microsoft Teams Notifications
-- Google Calendar Integration
-- Meeting Sentiment Analysis
-- Speaker Identification
-- Notion Task Creation
-- Jira & Trello Integration
-- Multi-language Support
-- Meeting Analytics Dashboard
+This inventory reflects the files and folders currently present at the repository root. Import the named workflow export into your own n8n instance and configure credentials locally.
 
 ---
 
 # 👨‍💻 Author
 
-**Belio Sinangote**
+**Belio Sinangote**  
+AI Automation Specialist · n8n Workflow Developer
 
-Aspiring **AI Automation Specialist** passionate about building real-world automation workflows with **n8n**, AI, and cloud services.
+[GitHub Profile](https://github.com/belioautomation) · [LinkedIn](https://www.linkedin.com/in/belio-sinangote-180375402/)
 
-- 🌐 GitHub: https://github.com/belioautomation
-- 💼 LinkedIn: https://www.linkedin.com/in/belio-sinangote-180375402/?skipRedirect=true
-
----
 
 # ⭐ Support
 

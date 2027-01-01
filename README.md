@@ -284,4 +284,3 @@ If you found this project useful, please consider giving it a **⭐ Star** on Gi
 It helps support my work and motivates me to continue building practical AI automation projects.
 
 ---
-**Part of my _30 Days of n8n Automation Challenge_ 🚀**
